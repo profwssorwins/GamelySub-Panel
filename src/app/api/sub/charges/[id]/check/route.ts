@@ -42,7 +42,10 @@ export async function POST(
   }
 
   try {
-    const remote = await getExpayCharge(localCharge.chargeId);
+    const remote = await getExpayCharge(
+      localCharge.chargeId,
+      reseller.panelId
+    );
     if (remote.status === "paid") {
       const result = markChargePaidAndCreditOnce(localCharge.id);
       await flushStore();

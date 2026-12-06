@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import ResellerShell from "@/components/ResellerShell";
 import {
   Wallet,
@@ -41,6 +42,10 @@ interface ResellerOverview {
 }
 
 export default function ResellerDashboardPage() {
+  const pathname = usePathname();
+  const basePath = pathname?.startsWith("/p/")
+    ? `/p/${pathname.split("/")[2]}/panel`
+    : "/panel";
   const [data, setData] = useState<ResellerOverview | null>(null);
   const [charges, setCharges] = useState<PaymentChargeRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -345,7 +350,7 @@ export default function ResellerDashboardPage() {
 
           <div className="flex flex-col gap-3">
             <Link
-              href="/panel/catalog"
+              href={`${basePath}/catalog`}
               className="flex-1 bg-[#080b12] hover:border-blue-500/40 border border-zinc-800/80 rounded-2xl p-5 transition-colors group"
             >
               <div className="flex items-center justify-between">
@@ -360,7 +365,7 @@ export default function ResellerDashboardPage() {
             </Link>
 
             <Link
-              href="/panel/keys"
+              href={`${basePath}/keys`}
               className="flex-1 bg-[#080b12] hover:border-blue-500/40 border border-zinc-800/80 rounded-2xl p-5 transition-colors group"
             >
               <div className="flex items-center justify-between">

@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { getEffectiveSettings } from "./store";
+import { getEffectiveSettingsForPanel } from "./store";
 import { ChargeStatus } from "./types";
 
 export class ExpayApiError extends Error {
@@ -34,9 +34,10 @@ export interface ExpayChargeResponse {
 
 async function expayFetch<T>(
   path: string,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  panelId?: string
 ): Promise<T> {
-  const settings = getEffectiveSettings();
+  const settings = getEffectiveSettingsForPanel(panelId);
   const apiKey = settings.expayApiKey.trim();
   if (!apiKey) {
     throw new ExpayApiError(
@@ -89,6 +90,7 @@ export async function createExpayPixCharge(input: {
   amount: number;
   reference: string;
   idempotencyKey: string;
+  panelId?: string;
   customer?: {
     name?: string;
     email?: string;
@@ -101,19 +103,23 @@ export async function createExpayPixCharge(input: {
   pixQrCodeBase64: string;
   expiresAt: string | null;
 }> {
-  const data = await expayFetch<ExpayChargeResponse>("/charges", {
-    method: "POST",
-    headers: {
-      "Idempotency-Key": input.idempotencyKey,
+  const data = await expayFetch<ExpayChargeResponse>(
+    "/charges",
+    {
+      method: "POST",
+      headers: {
+        "Idempotency-Key": input.idempotencyKey,
+      },
+      body: JSON.stringify({
+        amount: Number(input.amount.toFixed(2)),
+        currency: "BRL",
+        payment_method: "pix",
+        reference: input.reference,
+        ...(input.customer ? { customer: input.customer } : {}),
+      }),
     },
-    body: JSON.stringify({
-      amount: Number(input.amount.toFixed(2)),
-      currency: "BRL",
-      payment_method: "pix",
-      reference: input.reference,
-      ...(input.customer ? { customer: input.customer } : {}),
-    }),
-  });
+    input.panelId
+  );
 
   const chargeId = data.charge_id || data.id;
   const pixCopyPaste =
@@ -130,10 +136,12 @@ export async function createExpayPixCharge(input: {
 }
 
 export async function getExpayCharge(
-  chargeId: string
+  chargeId: string,
+  panelId?: string
 ): Promise<ExpayChargeResponse> {
   return expayFetch<ExpayChargeResponse>(
     `/charges/${encodeURIComponent(chargeId.trim())}`,
-    { method: "GET" }
+    { method: "GET" },
+    panelId
   );
 }

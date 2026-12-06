@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Menu, X, Layers } from "lucide-react";
 import { GamelyLogo } from "./GamelyLogo";
 import {
   AnimatedDashboardIcon,
@@ -14,11 +14,16 @@ import {
   AnimatedUsersIcon,
 } from "./AnimatedIcons";
 
+function PanelsNavIcon({ className = "w-4 h-4" }: { className?: string; active?: boolean }) {
+  return <Layers className={`${className} transition-transform duration-300 group-hover:scale-110`} />;
+}
+
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: AnimatedDashboardIcon },
   { href: "/catalog", label: "Catálogo de Jogos", icon: AnimatedGamepadIcon },
   { href: "/keys", label: "Consultar Keys", icon: AnimatedKeyIcon },
   { href: "/resellers", label: "Sub-revendedores", icon: AnimatedUsersIcon },
+  { href: "/panels", label: "Sub-painéis", icon: PanelsNavIcon },
   { href: "/settings", label: "Configurações", icon: AnimatedSettingsIcon },
 ];
 

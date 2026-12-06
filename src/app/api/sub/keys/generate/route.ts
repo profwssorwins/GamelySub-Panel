@@ -81,11 +81,14 @@ export async function POST(req: Request) {
       expiration = { type: "duration", days };
     }
 
-    const cubycRes = await generateCubycKeys({
-      ...(appIds.length === 1 ? { appId: appIds[0] } : { appIds }),
-      quantity,
-      expiration,
-    });
+    const cubycRes = await generateCubycKeys(
+      {
+        ...(appIds.length === 1 ? { appId: appIds[0] } : { appIds }),
+        quantity,
+        expiration,
+      },
+      reseller.panelId
+    );
 
     const actualCount = cubycRes.keys?.length || cubycRes.generated || 0;
     const chargedAmount = Number((reseller.keyPrice * actualCount).toFixed(2));
@@ -100,6 +103,7 @@ export async function POST(req: Request) {
     const firstKey = cubycRes.keys?.[0];
     recordKeyGeneration(
       {
+        panelId: reseller.panelId,
         codes: (cubycRes.keys || []).map((k) => k.code),
         gameNames: firstKey?.gameNames || [],
         appIds: firstKey?.gameIds || appIds,

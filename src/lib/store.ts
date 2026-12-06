@@ -7,6 +7,8 @@ import {
   GamelySettings,
   GamelyStoreData,
   KeyHistoryEntry,
+  PanelAccentColor,
+  PanelInstance,
   PaymentChargeRecord,
   SubReseller,
 } from "./types";
@@ -128,6 +130,7 @@ function defaultStore(): GamelyStoreData {
       expayApiKey: process.env.EXPAY_API_KEY?.trim() || "",
       expayWebhookSecret: process.env.EXPAY_WEBHOOK_SECRET?.trim() || "",
     },
+    panels: [],
     resellers: [],
     history: [],
     charges: [],
@@ -174,6 +177,7 @@ function normalizeStore(parsed: Partial<GamelyStoreData>): GamelyStoreData {
           ? parsed.settings.expayWebhookSecret
           : defaults.settings.expayWebhookSecret,
     },
+    panels: Array.isArray(parsed.panels) ? parsed.panels : [],
     resellers: Array.isArray(parsed.resellers) ? parsed.resellers : [],
     history: Array.isArray(parsed.history) ? parsed.history : [],
     charges: Array.isArray(parsed.charges) ? parsed.charges : [],
@@ -274,6 +278,7 @@ export function sanitizeReseller(r: SubReseller): Omit<SubReseller, "passwordHas
 }
 
 export function createReseller(input: {
+  panelId?: string;
   name: string;
   email: string;
   password?: string;
@@ -286,6 +291,7 @@ export function createReseller(input: {
   const now = new Date().toISOString();
   const reseller: SubReseller = {
     id: `GM-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+    ...(input.panelId?.trim() ? { panelId: input.panelId.trim() } : {}),
     name: input.name.trim(),
     email: input.email.trim().toLowerCase(),
     ...(input.password?.trim()
@@ -311,7 +317,7 @@ export function updateReseller(
   patch: Partial<
     Pick<
       SubReseller,
-      "name" | "email" | "passwordHash" | "planName" | "keyPrice" | "status" | "notes" | "balance" | "apiKey"
+      "panelId" | "name" | "email" | "passwordHash" | "planName" | "keyPrice" | "status" | "notes" | "balance" | "apiKey"
     >
   >
 ): SubReseller | null {
@@ -614,4 +620,182 @@ export function updateChargeStatus(
   store.charges[idx] = updated;
   writeStore(store);
   return updated;
+}
+
+// ==========================================
+// Instâncias de Sub-painéis (Multi-Painel White-Label)
+// ==========================================
+
+function normalizeSlug(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
+function maskPanelSecret(s?: string): string {
+  if (!s) return "";
+  if (s.length <= 10) return "••••••••";
+  return `${s.slice(0, 6)}••••••••${s.slice(-4)}`;
+}
+
+export function listPanels(): PanelInstance[] {
+  return readStore().panels;
+}
+
+export function findPanelById(id: string): PanelInstance | undefined {
+  return readStore().panels.find((p) => p.id === id.trim());
+}
+
+export function findPanelBySlug(slug: string): PanelInstance | undefined {
+  const s = slug.trim().toLowerCase();
+  return readStore().panels.find((p) => p.slug.toLowerCase() === s);
+}
+
+export function findPanelByDomain(host: string): PanelInstance | undefined {
+  const cleanHost = host.split(":")[0].trim().toLowerCase();
+  return readStore().panels.find(
+    (p) => p.domain && p.domain.trim().toLowerCase() === cleanHost
+  );
+}
+
+export function sanitizePanel(p: PanelInstance) {
+  return {
+    id: p.id,
+    slug: p.slug,
+    domain: p.domain || "",
+    brandName: p.brandName,
+    logoUrl: p.logoUrl || "/logogamely.png",
+    accentColor: p.accentColor,
+    useMasterCubyc: p.useMasterCubyc,
+    cubycApiUrl: p.cubycApiUrl || "",
+    cubycApiKeyMasked: maskPanelSecret(p.cubycApiKey),
+    hasCubycApiKey: Boolean(p.cubycApiKey),
+    useMasterExpay: p.useMasterExpay,
+    expayApiUrl: p.expayApiUrl || "",
+    expayApiKeyMasked: maskPanelSecret(p.expayApiKey),
+    hasExpayApiKey: Boolean(p.expayApiKey),
+    hasExpayWebhookSecret: Boolean(p.expayWebhookSecret),
+    defaultKeyPrice: p.defaultKeyPrice,
+    status: p.status,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  };
+}
+
+export function createPanel(input: {
+  brandName: string;
+  slug?: string;
+  domain?: string;
+  logoUrl?: string;
+  accentColor?: PanelAccentColor;
+  useMasterCubyc?: boolean;
+  cubycApiUrl?: string;
+  cubycApiKey?: string;
+  useMasterExpay?: boolean;
+  expayApiUrl?: string;
+  expayApiKey?: string;
+  expayWebhookSecret?: string;
+  defaultKeyPrice?: number;
+}): PanelInstance {
+  const store = readStore();
+  const baseSlug = normalizeSlug(input.slug || input.brandName) || "painel";
+  let uniqueSlug = baseSlug;
+  let counter = 2;
+  while (store.panels.some((p) => p.slug === uniqueSlug)) {
+    uniqueSlug = `${baseSlug}-${counter++}`;
+  }
+
+  const now = new Date().toISOString();
+  const panel: PanelInstance = {
+    id: `PNL-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+    slug: uniqueSlug,
+    domain: input.domain?.trim().toLowerCase() || "",
+    brandName: input.brandName.trim(),
+    logoUrl: input.logoUrl?.trim() || "/logogamely.png",
+    accentColor: input.accentColor || "blue",
+    useMasterCubyc: input.useMasterCubyc !== false,
+    cubycApiUrl: input.cubycApiUrl?.trim() || "",
+    cubycApiKey: input.cubycApiKey?.trim() || "",
+    useMasterExpay: input.useMasterExpay !== false,
+    expayApiUrl: input.expayApiUrl?.trim() || "",
+    expayApiKey: input.expayApiKey?.trim() || "",
+    expayWebhookSecret: input.expayWebhookSecret?.trim() || "",
+    defaultKeyPrice: Math.max(
+      0,
+      Number(input.defaultKeyPrice ?? store.settings.defaultMarkupPrice) || 0
+    ),
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  store.panels.unshift(panel);
+  writeStore(store);
+  return panel;
+}
+
+export function updatePanel(
+  id: string,
+  patch: Partial<
+    Omit<PanelInstance, "id" | "createdAt" | "updatedAt">
+  >
+): PanelInstance | null {
+  const store = readStore();
+  const idx = store.panels.findIndex((p) => p.id === id);
+  if (idx === -1) return null;
+
+  const current = store.panels[idx];
+  const updated: PanelInstance = {
+    ...current,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  store.panels[idx] = updated;
+  writeStore(store);
+  return updated;
+}
+
+export function deletePanel(id: string): boolean {
+  const store = readStore();
+  const before = store.panels.length;
+  store.panels = store.panels.filter((p) => p.id !== id);
+  if (store.panels.length === before) return false;
+  writeStore(store);
+  return true;
+}
+
+export function getEffectiveSettingsForPanel(panelId?: string): GamelySettings {
+  const base = getEffectiveSettings();
+  if (!panelId) return base;
+  const panel = findPanelById(panelId);
+  if (!panel) return base;
+
+  return {
+    cubycApiUrl:
+      !panel.useMasterCubyc && panel.cubycApiUrl
+        ? panel.cubycApiUrl
+        : base.cubycApiUrl,
+    cubycApiKey:
+      !panel.useMasterCubyc && panel.cubycApiKey
+        ? panel.cubycApiKey
+        : base.cubycApiKey,
+    brandName: panel.brandName || base.brandName,
+    defaultMarkupPrice: panel.defaultKeyPrice ?? base.defaultMarkupPrice,
+    expayApiUrl:
+      !panel.useMasterExpay && panel.expayApiUrl
+        ? panel.expayApiUrl
+        : base.expayApiUrl,
+    expayApiKey:
+      !panel.useMasterExpay && panel.expayApiKey
+        ? panel.expayApiKey
+        : base.expayApiKey,
+    expayWebhookSecret:
+      !panel.useMasterExpay && panel.expayWebhookSecret
+        ? panel.expayWebhookSecret
+        : base.expayWebhookSecret,
+  };
 }

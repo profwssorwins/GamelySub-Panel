@@ -6,10 +6,14 @@ export function GamelyLogo({
   size = 40,
   showText = true,
   subtitle = "Sub-painel",
+  brandName = "Gamely",
+  logoUrl = "/logogamely.png",
 }: {
   size?: number;
   showText?: boolean;
   subtitle?: string;
+  brandName?: string;
+  logoUrl?: string;
 }) {
   return (
     <div className="flex items-center gap-3 select-none">
@@ -19,8 +23,8 @@ export function GamelyLogo({
           aria-hidden="true"
         />
         <img
-          src="/logogamely.png"
-          alt="Gamely"
+          src={logoUrl || "/logogamely.png"}
+          alt={brandName}
           width={size}
           height={size}
           style={{ width: size, height: size }}
@@ -31,7 +35,7 @@ export function GamelyLogo({
       {showText && (
         <div className="leading-tight">
           <div className="font-bold tracking-tight text-white text-base flex items-center gap-1.5">
-            Gamely
+            {brandName}
             <span className="h-1.5 w-1.5 rounded-full bg-blue-400 inline-block" />
           </div>
           <div className="text-[11px] text-zinc-400 font-medium">

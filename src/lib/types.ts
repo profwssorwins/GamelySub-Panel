@@ -70,14 +70,43 @@ export interface CubycKeyLookupResponse {
   revokedAt: string | null;
 }
 
+export type PanelAccentColor =
+  | "blue"
+  | "emerald"
+  | "violet"
+  | "rose"
+  | "amber"
+  | "cyan";
+
+export interface PanelInstance {
+  id: string;
+  slug: string;
+  domain?: string;
+  brandName: string;
+  logoUrl?: string;
+  accentColor: PanelAccentColor;
+  useMasterCubyc: boolean;
+  cubycApiUrl?: string;
+  cubycApiKey?: string;
+  useMasterExpay: boolean;
+  expayApiUrl?: string;
+  expayApiKey?: string;
+  expayWebhookSecret?: string;
+  defaultKeyPrice: number;
+  status: "active" | "suspended";
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SubReseller {
   id: string;
+  panelId?: string;
   name: string;
   email: string;
   passwordHash?: string;
   planName: string;
-  keyPrice: number; // Preço cobrado pela Gamely por key (em BRL)
-  balance: number; // Saldo interno na Gamely (em BRL)
+  keyPrice: number; // Preço cobrado pelo painel por key (em BRL)
+  balance: number; // Saldo interno no painel (em BRL)
   status: "active" | "suspended";
   apiKey: string; // Prefixo gm_
   totalKeysGenerated: number;
@@ -88,6 +117,7 @@ export interface SubReseller {
 
 export interface KeyHistoryEntry {
   id: string;
+  panelId?: string;
   codes: string[];
   gameNames: string[];
   appIds: number[];
@@ -122,6 +152,7 @@ export type ChargeStatus =
 
 export interface PaymentChargeRecord {
   id: string;
+  panelId?: string;
   chargeId: string;
   reference: string;
   subResellerId: string;
@@ -138,6 +169,7 @@ export interface PaymentChargeRecord {
 
 export interface GamelyStoreData {
   settings: GamelySettings;
+  panels: PanelInstance[];
   resellers: SubReseller[];
   history: KeyHistoryEntry[];
   charges: PaymentChargeRecord[];

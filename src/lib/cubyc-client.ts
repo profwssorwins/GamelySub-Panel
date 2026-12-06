@@ -1,4 +1,4 @@
-import { getEffectiveSettings } from "./store";
+import { getEffectiveSettingsForPanel } from "./store";
 import {
   CubycAccountResponse,
   CubycBalanceResponse,
@@ -67,9 +67,10 @@ function normalizeCubycBaseUrl(rawUrl: string): string {
 
 async function cubycFetch<T>(
   path: string,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  panelId?: string
 ): Promise<T> {
-  const settings = getEffectiveSettings();
+  const settings = getEffectiveSettingsForPanel(panelId);
   const rawKey = settings.cubycApiKey.replace(/^Bearer\s+/i, "").trim();
 
   if (!rawKey) {
@@ -137,6 +138,7 @@ export async function searchCubycGames(params: {
   nsfw?: string;
   type?: string;
   limit?: number;
+  panelId?: string;
 }): Promise<CatalogSearchResult> {
   const qs = new URLSearchParams();
   if (params.q) qs.set("q", params.q);
@@ -146,7 +148,7 @@ export async function searchCubycGames(params: {
   if (params.type) qs.set("type", params.type);
   if (params.limit) qs.set("limit", String(params.limit));
 
-  const settings = getEffectiveSettings();
+  const settings = getEffectiveSettingsForPanel(params.panelId);
   const cacheKey = `${settings.cubycApiUrl}::${qs.toString()}`;
   const now = Date.now();
   const cached = catalogCache.get(cacheKey);
@@ -160,7 +162,9 @@ export async function searchCubycGames(params: {
   // 1. Tenta /api/v1/games/search
   try {
     const res = await cubycFetch<Record<string, unknown>>(
-      `/api/v1/games/search?${qs.toString()}`
+      `/api/v1/games/search?${qs.toString()}`,
+      {},
+      params.panelId
     );
     const rawList = (res.results || res.games || res.catalog) as
       | Array<Record<string, unknown>>
@@ -269,18 +273,21 @@ export async function searchCubycGames(params: {
   return data;
 }
 
-export async function generateCubycKeys(payload: {
-  appId?: number;
-  appIds?: number[];
-  quantity: number;
-  apiSource?: string;
-  expiration?: {
-    type: "never" | "duration";
-    hours?: number;
-    days?: number;
-  };
-  keyLength?: number;
-}): Promise<{
+export async function generateCubycKeys(
+  payload: {
+    appId?: number;
+    appIds?: number[];
+    quantity: number;
+    apiSource?: string;
+    expiration?: {
+      type: "never" | "duration";
+      hours?: number;
+      days?: number;
+    };
+    keyLength?: number;
+  },
+  panelId?: string
+): Promise<{
   generated: number;
   totalCents: number;
   chargedCentsPerKey: number;
@@ -289,16 +296,23 @@ export async function generateCubycKeys(payload: {
   keys: CubycGeneratedKey[];
   skippedDuplicates?: number;
 }> {
-  return cubycFetch("/api/v1/keys/generate", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  return cubycFetch(
+    "/api/v1/keys/generate",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    panelId
+  );
 }
 
 export async function lookupCubycKey(
-  code: string
+  code: string,
+  panelId?: string
 ): Promise<CubycKeyLookupResponse> {
   return cubycFetch<CubycKeyLookupResponse>(
-    `/api/v1/keys/${encodeURIComponent(code.trim())}`
+    `/api/v1/keys/${encodeURIComponent(code.trim())}`,
+    {},
+    panelId
   );
 }

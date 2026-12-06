@@ -29,7 +29,7 @@ export async function GET(
   }
 
   try {
-    const data = await lookupCubycKey(code);
+    const data = await lookupCubycKey(code, reseller.panelId);
     return NextResponse.json({
       code: data.code,
       status: data.status,

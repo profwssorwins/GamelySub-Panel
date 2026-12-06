@@ -5,7 +5,7 @@ import { searchCubycGames } from "@/lib/cubyc-client";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const { errorResponse } = await resolveSubReseller(req);
+  const { reseller, errorResponse } = await resolveSubReseller(req);
   if (errorResponse) return errorResponse;
 
   try {
@@ -17,6 +17,7 @@ export async function GET(req: Request) {
       nsfw: searchParams.get("nsfw") || undefined,
       type: searchParams.get("type") || undefined,
       limit: Number(searchParams.get("limit") || "48"),
+      panelId: reseller?.panelId,
     });
     return NextResponse.json(data);
   } catch (err) {

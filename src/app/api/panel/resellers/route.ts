@@ -39,6 +39,7 @@ export async function POST(req: Request) {
 
   const initialBalance = Number(body?.initialBalance || 0);
   const reseller = createReseller({
+    panelId: typeof body?.panelId === "string" && body.panelId.trim() ? body.panelId.trim() : undefined,
     name,
     email,
     password: password || undefined,

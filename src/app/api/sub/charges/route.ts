@@ -59,6 +59,7 @@ export async function POST(req: Request) {
       amount,
       reference,
       idempotencyKey: localId,
+      panelId: reseller.panelId,
       customer: {
         name: reseller.name,
         email: reseller.email,
@@ -67,6 +68,7 @@ export async function POST(req: Request) {
 
     const charge = createChargeRecord({
       id: localId,
+      panelId: reseller.panelId,
       chargeId: expayRes.chargeId,
       reference,
       subResellerId: reseller.id,

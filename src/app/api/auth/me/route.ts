@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { findResellerById, hydrateStore } from "@/lib/store";
+import { findPanelById, findResellerById, hydrateStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -23,17 +23,28 @@ export async function GET() {
     if (!reseller || reseller.status !== "active") {
       return NextResponse.json({ authenticated: false });
     }
+    const panel = reseller.panelId ? findPanelById(reseller.panelId) : undefined;
     return NextResponse.json({
       authenticated: true,
       role: "reseller",
       reseller: {
         id: reseller.id,
+        panelId: reseller.panelId || null,
         name: reseller.name,
         email: reseller.email,
         planName: reseller.planName,
         balance: reseller.balance,
         keyPrice: reseller.keyPrice,
       },
+      panel: panel
+        ? {
+            id: panel.id,
+            slug: panel.slug,
+            brandName: panel.brandName,
+            logoUrl: panel.logoUrl || "/logogamely.png",
+            accentColor: panel.accentColor,
+          }
+        : null,
     });
   }
 

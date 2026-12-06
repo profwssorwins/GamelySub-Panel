@@ -12,29 +12,39 @@ import {
   AnimatedLogoutIcon,
 } from "./AnimatedIcons";
 
-const NAV_ITEMS = [
-  { href: "/panel", label: "Visão Geral", icon: AnimatedDashboardIcon },
-  { href: "/panel/catalog", label: "Catálogo de Jogos", icon: AnimatedGamepadIcon },
-  { href: "/panel/keys", label: "Consultar Keys", icon: AnimatedKeyIcon },
-];
-
 // Cache em memória da sessão para evitar tela de loading a cada troca de página
 let cachedResellerSession: {
   id: string;
   name: string;
   balance: number;
+  brandName: string;
+  logoUrl: string;
 } | null = null;
 
 export default function ResellerShell({
   children,
   title,
   subtitle,
+  basePath,
 }: {
   children: React.ReactNode;
   title: string;
   subtitle?: string;
+  basePath?: string;
 }) {
   const pathname = usePathname();
+  const resolvedBasePath =
+    basePath ||
+    (pathname.startsWith("/p/")
+      ? `/p/${pathname.split("/")[2]}/panel`
+      : "/panel");
+
+  const navItems = [
+    { href: resolvedBasePath, label: "Visão Geral", icon: AnimatedDashboardIcon },
+    { href: `${resolvedBasePath}/catalog`, label: "Catálogo de Jogos", icon: AnimatedGamepadIcon },
+    { href: `${resolvedBasePath}/keys`, label: "Consultar Keys", icon: AnimatedKeyIcon },
+  ];
+
   const router = useRouter();
   const [checking, setChecking] = useState(!cachedResellerSession);
   const [resellerName, setResellerName] = useState(
@@ -43,6 +53,12 @@ export default function ResellerShell({
   const [resellerId, setResellerId] = useState(cachedResellerSession?.id || "");
   const [resellerBalance, setResellerBalance] = useState<number | null>(
     cachedResellerSession ? cachedResellerSession.balance : null
+  );
+  const [brandName, setBrandName] = useState(
+    cachedResellerSession?.brandName || "Gamely"
+  );
+  const [logoUrl, setLogoUrl] = useState(
+    cachedResellerSession?.logoUrl || "/logogamely.png"
   );
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -86,11 +102,21 @@ export default function ResellerShell({
             typeof data.reseller?.balance === "number"
               ? data.reseller.balance
               : 0;
+          const bName = data.panel?.brandName || "Gamely";
+          const bLogo = data.panel?.logoUrl || "/logogamely.png";
 
-          cachedResellerSession = { id: rId, name: rName, balance: rBal };
+          cachedResellerSession = {
+            id: rId,
+            name: rName,
+            balance: rBal,
+            brandName: bName,
+            logoUrl: bLogo,
+          };
           setResellerName(rName);
           setResellerId(rId);
           setResellerBalance(rBal);
+          setBrandName(bName);
+          setLogoUrl(bLogo);
           setChecking(false);
         }
       } catch {
@@ -122,11 +148,11 @@ export default function ResellerShell({
   }
 
   const renderNavLinks = (onNavigate?: () => void) =>
-    NAV_ITEMS.map((item) => {
+    navItems.map((item) => {
       const Icon = item.icon;
       const isActive =
-        item.href === "/panel"
-          ? pathname === "/panel"
+        item.href === resolvedBasePath
+          ? pathname === resolvedBasePath
           : pathname.startsWith(item.href);
       return (
         <Link
@@ -167,7 +193,11 @@ export default function ResellerShell({
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-68 md:flex-col border-r border-white/[0.07] bg-[#080b12]/95 backdrop-blur-xl relative z-10">
         <div className="h-18 flex items-center px-5 border-b border-white/[0.07]">
-          <GamelyLogo subtitle="Portal do Revendedor" />
+          <GamelyLogo
+            subtitle="Portal do Revendedor"
+            brandName={brandName}
+            logoUrl={logoUrl}
+          />
         </div>
 
         <div className="px-4 pt-5 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
@@ -204,7 +234,12 @@ export default function ResellerShell({
           />
           <aside className="relative w-72 bg-[#080b12] border-r border-white/10 flex flex-col z-10">
             <div className="h-16 flex items-center justify-between px-5 border-b border-white/[0.07]">
-              <GamelyLogo size={34} subtitle="Portal do Revendedor" />
+              <GamelyLogo
+                size={34}
+                subtitle="Portal do Revendedor"
+                brandName={brandName}
+                logoUrl={logoUrl}
+              />
               <button
                 onClick={() => setMobileOpen(false)}
                 className="text-zinc-400 hover:text-white"

@@ -19,11 +19,15 @@ import type { SubReseller } from "@/lib/types";
 
 export default function ResellersPage() {
   const [resellers, setResellers] = useState<SubReseller[]>([]);
+  const [panels, setPanels] = useState<
+    Array<{ id: string; slug: string; brandName: string; defaultKeyPrice: number }>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showApiDocs, setShowApiDocs] = useState(false);
 
   // Form state
+  const [panelId, setPanelId] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [planName, setPlanName] = useState("Padrão");
@@ -48,6 +52,12 @@ export default function ResellersPage() {
 
   useEffect(() => {
     loadResellers();
+    fetch("/api/panel/panels", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.panels)) setPanels(d.panels);
+      })
+      .catch(() => {});
   }, []);
 
   async function handleCreate(e: React.FormEvent) {
@@ -59,6 +69,7 @@ export default function ResellersPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(panelId ? { panelId } : {}),
           name,
           email,
           planName,
@@ -134,11 +145,17 @@ export default function ResellersPage() {
     setTimeout(() => setCopiedId(null), 2000);
   }
 
-  function getPanelUrl(id: string) {
+  function getPanelUrl(id: string, targetPanelId?: string) {
+    const p = targetPanelId
+      ? panels.find((x) => x.id === targetPanelId)
+      : undefined;
+    const path = p
+      ? `/p/${encodeURIComponent(p.slug)}/panel?id=${encodeURIComponent(id)}`
+      : `/panel?id=${encodeURIComponent(id)}`;
     if (typeof window === "undefined") {
-      return `https://gamelykeys.com/panel?id=${encodeURIComponent(id)}`;
+      return `https://gamelykeys.com${path}`;
     }
-    return `${window.location.origin}/panel?id=${encodeURIComponent(id)}`;
+    return `${window.location.origin}${path}`;
   }
 
   return (
@@ -181,8 +198,25 @@ export default function ResellersPage() {
 
           <form
             onSubmit={handleCreate}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
           >
+            <select
+              value={panelId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setPanelId(nextId);
+                const chosen = panels.find((x) => x.id === nextId);
+                if (chosen) setKeyPrice(String(chosen.defaultKeyPrice));
+              }}
+              className="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-blue-500"
+            >
+              <option value="">Painel: Gamely (Principal)</option>
+              {panels.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Painel: {p.brandName}
+                </option>
+              ))}
+            </select>
             <input
               type="text"
               value={name}
@@ -289,7 +323,7 @@ export default function ResellersPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      copyText(`created-link`, getPanelUrl(createdReseller.id))
+                      copyText(`created-link`, getPanelUrl(createdReseller.id, createdReseller.panelId))
                     }
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white shrink-0 cursor-pointer"
                   >
@@ -409,7 +443,7 @@ export default function ResellersPage() {
                       <td className="px-5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <a
-                            href={`/panel?id=${encodeURIComponent(r.id)}`}
+                            href={getPanelUrl(r.id, r.panelId)}
                             target="_blank"
                             rel="noreferrer"
                             title="Abrir Painel do Sub-revendedor"
@@ -419,7 +453,7 @@ export default function ResellersPage() {
                             Painel
                           </a>
                           <button
-                            onClick={() => copyText(`link-${r.id}`, getPanelUrl(r.id))}
+                            onClick={() => copyText(`link-${r.id}`, getPanelUrl(r.id, r.panelId))}
                             title="Copiar Link de Acesso"
                             className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer"
                           >
